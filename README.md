@@ -3,7 +3,7 @@
 **[ZMK](https://github.com/zmkfirmware/zmk) に、Studio の独自機能を使うための変更を加えた版です。**
 
 [cormoran/zmk](https://github.com/cormoran/zmk) の `main+dya` ブランチをもとに、公式 ZMK の最新を取り込んでいます。
-[4mple Keeb Studio](https://github.com/4mplelab/keeb-studio) や [Keymap Viewer](https://github.com/4mplelab/keymap-viewer) から、キーボードの設定や状態を読み書きするのに使います。
+[4mple Keeb Studio](https://github.com/4mplelab/keeb-studio) や [Chirakey](https://github.com/4mplelab/chirakey) から、キーボードの設定や状態を読み書きするのに使います。
 
 ---
 
