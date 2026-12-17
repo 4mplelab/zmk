@@ -321,6 +321,11 @@ static uint8_t split_central_sensor_notify_func(struct bt_conn *conn,
 
 static void update_peripherals_relay_event_work_handler(struct k_work *_work);
 static uint8_t relay_event_tx_sequence;
+// Sent on the split run queue, not the system work queue: Zephyr does not wait for a TX buffer on the
+// system work queue (bt_conn_create_pdu_timeout uses K_NO_WAIT there), so a burst of large events
+// (16 chunks each at MTU 23) ran out of buffers and lost the rest of the event. The peripheral sends
+// its relay events on its own service queue for the same reason.
+extern struct k_work_q split_central_split_run_q;
 #define RELAY_EVENT_FRAME_MAX_SIZE                                                                 \
     (sizeof(struct relay_event_header) + CONFIG_ZMK_SPLIT_RELAY_EVENT_TYPE_NAME_LEN +              \
      CONFIG_ZMK_SPLIT_RELAY_EVENT_DATA_LEN)
@@ -344,7 +349,7 @@ static int split_central_bt_queue_relay_event(uint8_t source,
         LOG_ERR("Failed to queue relay event to send (%d)", err);
         return err;
     }
-    k_work_submit(&update_peripherals_relay_event_work);
+    k_work_submit_to_queue(&split_central_split_run_q, &update_peripherals_relay_event_work);
     return 0;
 }
 
@@ -414,7 +419,9 @@ split_central_write_relay_event_chunks(struct peripheral_slot *slot,
 }
 
 static void update_peripherals_relay_event_work_handler(struct k_work *_work) {
-    struct relay_event_wrapper wrapper;
+    // Static: the event (~280 bytes) would take a large part of the split run queue's small stack.
+    // Only this handler uses it, and a work item never runs twice at once.
+    static struct relay_event_wrapper wrapper;
     if (k_msgq_get(&relay_event_msgq, &wrapper, K_NO_WAIT) != 0) {
         return;
     }
@@ -436,7 +443,7 @@ static void update_peripherals_relay_event_work_handler(struct k_work *_work) {
     }
 
     if (k_msgq_num_used_get(&relay_event_msgq) > 0) {
-        k_work_submit(&update_peripherals_relay_event_work);
+        k_work_submit_to_queue(&split_central_split_run_q, &update_peripherals_relay_event_work);
     }
 }
 
